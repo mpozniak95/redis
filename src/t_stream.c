@@ -1638,9 +1638,11 @@ int streamIteratorGetID(streamIterator *si, streamID *id, int64_t *numfields) {
              * emitted the current entry, and have to go back to the previous
              * one. */
             int64_t lp_count = lpGetInteger(si->lp_ele);
-            while(lp_count--) si->lp_ele = lpPrev(si->lp,si->lp_ele);
-            /* Seek lp-count of prev entry. */
-            si->lp_ele = lpPrev(si->lp,si->lp_ele);
+            serverAssert(lp_count >= 0);
+            /* Walk back over the entry, then one more to the lp-count of
+             * the previous entry. */
+            si->lp_ele = lpPrevN(si->lp,si->lp_ele,(unsigned long)lp_count+1);
+            serverAssert(si->lp_ele != NULL);
         }
 
         /* For every radix tree node, iterate the corresponding listpack,
@@ -1662,7 +1664,9 @@ int streamIteratorGetID(streamIterator *si, streamID *id, int64_t *numfields) {
                     si->lp_ele = NULL;
                     break;
                 }
-                while(lp_count--) si->lp_ele = lpPrev(si->lp,si->lp_ele);
+                serverAssert(lp_count > 0);
+                si->lp_ele = lpPrevN(si->lp,si->lp_ele,(unsigned long)lp_count);
+                serverAssert(si->lp_ele != NULL);
             }
 
             /* Get the flags entry. */
@@ -1733,7 +1737,8 @@ int streamIteratorGetID(streamIterator *si, streamID *id, int64_t *numfields) {
                 /* If the entry was not flagged SAMEFIELD we also read the
                  * number of fields, so go back one more. */
                 if (!(flags & STREAM_ITEM_FLAG_SAMEFIELDS)) prev_times++;
-                while(prev_times--) si->lp_ele = lpPrev(si->lp,si->lp_ele);
+                si->lp_ele = lpPrevN(si->lp,si->lp_ele,(unsigned long)prev_times);
+                serverAssert(si->lp_ele != NULL);
             }
         }
 
